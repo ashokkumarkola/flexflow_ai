@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FlexFlow.AI — AI Tool Builder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ═══════════════════════════════════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════════════════════════════════ */
+      :root {
+        --bg: #080810;
+        --surface: #0d0d1c;
+        --panel: #0f0f1f;
+        --border: #1a1a30;
+        --border2: #252540;
+        --accent: #7c3aed;
+        --accent-g: #9333ea;
+        --cyan: #06b6d4;
+        --cyan-d: #0891b2;
+        --gold: #f59e0b;
+        --orange: #fb923c;
+        --green: #10b981;
+        --red: #ef4444;
+        --blue: #38bdf8;
+        --violet: #a78bfa;
+        --text: #e2e8f0;
+        --text-2: #94a3b8;
+        --text-3: #475569;
+        --mono: "Space Mono", monospace;
+        --sans: "Syne", sans-serif;
+        --radius: 10px;
+        --node-h: 60px;
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════════════════════════════════════ */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        height: 100%;
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        overflow: hidden;
+      }
+
+      /* Subtle noise texture */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      }
+
+      /* Grid dots on canvas area */
+      #canvasArea::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image: radial-gradient(
+          circle,
+          rgba(148, 163, 184, 0.1) 1px,
+          transparent 1px
+        );
+        background-size: 30px 30px;
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   SCROLLBARS
+═══════════════════════════════════════════════════════════════════════════ */
+      ::-webkit-scrollbar {
+        width: 4px;
+        height: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border2);
+        border-radius: 2px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--text-3);
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   LAYOUT SKELETON
+═══════════════════════════════════════════════════════════════════════════ */
+      #app {
+        position: relative;
+        z-index: 1;
+        height: 100vh;
+        display: grid;
+        grid-template-rows: 52px 1fr auto;
+        grid-template-columns: 280px 1fr;
+        grid-template-areas:
+          "nav    nav"
+          "side   main"
+          "prompt prompt";
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   NAVBAR
+═══════════════════════════════════════════════════════════════════════════ */
+      #navbar {
+        grid-area: nav;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 24px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+        z-index: 20;
+      }
+
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: -0.02em;
+      }
+      .logo-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--accent), var(--cyan));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        flex-shrink: 0;
+        box-shadow: 0 0 16px rgba(124, 58, 237, 0.4);
+      }
+      .logo em {
+        font-style: normal;
+        color: var(--cyan);
+      }
+
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .pill {
+        padding: 3px 11px;
+        border-radius: 20px;
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+      .pill-purple {
+        background: rgba(124, 58, 237, 0.18);
+        color: var(--accent);
+        border: 1px solid rgba(124, 58, 237, 0.3);
+      }
+      .pill-cyan {
+        background: rgba(6, 182, 212, 0.12);
+        color: var(--cyan);
+        border: 1px solid rgba(6, 182, 212, 0.22);
+      }
+      .pill-green {
+        background: rgba(16, 185, 129, 0.12);
+        color: var(--green);
+        border: 1px solid rgba(16, 185, 129, 0.22);
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════════════════════════════ */
+      #sidebar {
+        grid-area: side;
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .sidebar-section {
+        border-bottom: 1px solid var(--border);
+      }
+      .sidebar-label {
+        padding: 12px 18px 8px;
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--text-3);
+      }
+
+      /* Tool info block */
+      #toolInfoBlock {
+        padding: 8px 18px 14px;
+      }
+
+      #toolTitle {
+        font-size: 1rem;
+        font-weight: 800;
+        line-height: 1.3;
+        margin-bottom: 5px;
+        color: var(--text);
+      }
+      #toolDesc {
+        font-size: 11px;
+        line-height: 1.65;
+        color: var(--text-2);
+        font-family: var(--mono);
+      }
+
+      /* Input fields */
+      #inputSection {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0 18px 14px;
+      }
+      .field-group {
+        margin-bottom: 10px;
+      }
+      .field-label {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-3);
+        font-family: var(--mono);
+        font-weight: 700;
+      }
+      .field-input {
+        width: 100%;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border2);
+        border-radius: 7px;
+        padding: 9px 12px;
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 12px;
+        outline: none;
+        transition:
+          border-color 0.18s,
+          box-shadow 0.18s;
+      }
+      .field-input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+      }
+      .field-input::placeholder {
+        color: var(--text-3);
+      }
+
+      /* Run button */
+      #runBtnWrap {
+        padding: 14px 18px;
+        border-top: 1px solid var(--border);
+      }
+      #runBtn {
+        width: 100%;
+        padding: 11px 16px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-g));
+        border: none;
+        border-radius: var(--radius);
+        color: #fff;
+        font-family: var(--sans);
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        letter-spacing: 0.03em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition:
+          opacity 0.18s,
+          transform 0.1s,
+          box-shadow 0.18s;
+        box-shadow: 0 4px 20px rgba(124, 58, 237, 0.3);
+      }
+      #runBtn:hover:not(:disabled) {
+        opacity: 0.88;
+        box-shadow: 0 4px 28px rgba(124, 58, 237, 0.45);
+      }
+      #runBtn:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+      #runBtn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+
+      /* History */
+      #historySection {
+        padding: 8px 18px 14px;
+      }
+      #historyChips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .hist-chip {
+        padding: 4px 9px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border2);
+        font-size: 10px;
+        font-family: var(--mono);
+        color: var(--text-3);
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          color 0.15s;
+        white-space: nowrap;
+      }
+      .hist-chip:hover {
+        border-color: var(--cyan);
+        color: var(--cyan);
+      }
+      .hist-chip.active {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: rgba(124, 58, 237, 0.08);
+      }
+
+      .empty-hint {
+        font-size: 11px;
+        font-family: var(--mono);
+        color: var(--text-3);
+        line-height: 1.6;
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   MAIN CANVAS AREA
+═══════════════════════════════════════════════════════════════════════════ */
+      #main {
+        grid-area: main;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+      }
+
+      /* Canvas toolbar */
+      #canvasToolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 24px 10px;
+        position: relative;
+        z-index: 2;
+      }
+      .canvas-label {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--text-3);
+        font-weight: 700;
+      }
+
+      /* Canvas */
+      #canvasArea {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        overflow: auto;
+        position: relative;
+      }
+
+      /* Empty state */
+      #emptyState {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        color: var(--text-3);
+        text-align: center;
+        pointer-events: none;
+        user-select: none;
+        position: relative;
+        z-index: 1;
+      }
+      .empty-icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+        border: 2px dashed rgba(148, 163, 184, 0.18);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .empty-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-2);
+      }
+      .empty-sub {
+        font-size: 12px;
+        line-height: 1.7;
+        font-family: var(--mono);
+        max-width: 280px;
+      }
+      .empty-sub code {
+        color: var(--cyan);
+        background: rgba(6, 182, 212, 0.08);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   PIPELINE NODES
+═══════════════════════════════════════════════════════════════════════════ */
+      #pipelineFlow {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        flex-wrap: nowrap;
+        position: relative;
+        z-index: 1;
+      }
+
+      .node-wrap {
+        display: flex;
+        align-items: center;
+        animation: nodeAppear 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+      @keyframes nodeAppear {
+        from {
+          opacity: 0;
+          transform: translateY(16px) scale(0.85);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .node {
+        width: 112px;
+        height: var(--node-h);
+        border-radius: var(--radius);
+        border: 1.5px solid;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        transition:
+          transform 0.25s,
+          box-shadow 0.25s,
+          opacity 0.25s;
+        cursor: default;
+        position: relative;
+      }
+      .node-icon {
+        font-size: 18px;
+        line-height: 1;
+      }
+      .node-name {
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-family: var(--mono);
+      }
+
+      /* Colour variants */
+      .n-input {
+        color: var(--blue);
+        border-color: rgba(56, 189, 248, 0.3);
+        background: rgba(56, 189, 248, 0.06);
+      }
+      .n-context {
+        color: var(--violet);
+        border-color: rgba(167, 139, 250, 0.3);
+        background: rgba(167, 139, 250, 0.06);
+      }
+      .n-llm {
+        color: var(--gold);
+        border-color: rgba(245, 158, 11, 0.3);
+        background: rgba(245, 158, 11, 0.06);
+      }
+      .n-condition {
+        color: var(--orange);
+        border-color: rgba(251, 146, 60, 0.3);
+        background: rgba(251, 146, 60, 0.06);
+      }
+      .n-output {
+        color: var(--green);
+        border-color: rgba(16, 185, 129, 0.3);
+        background: rgba(16, 185, 129, 0.06);
+      }
+      .n-unknown {
+        color: var(--text-3);
+        border-color: var(--border2);
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      /* Active (pulsing) state */
+      .node.is-active {
+        transform: translateY(-6px);
+        animation: activePulse 0.9s ease-in-out infinite alternate;
+      }
+      @keyframes activePulse {
+        from {
+          box-shadow: 0 0 10px currentColor;
+        }
+        to {
+          box-shadow:
+            0 0 28px currentColor,
+            0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+      }
+
+      /* Done state */
+      .node.is-done {
+        opacity: 0.55;
+      }
+
+      /* Step counter badge */
+      .node::after {
+        content: attr(data-step);
+        position: absolute;
+        top: -9px;
+        right: -9px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--surface);
+        border: 1px solid var(--border2);
+        font-size: 9px;
+        font-family: var(--mono);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-3);
+      }
+
+      /* Arrow connector */
+      .node-arrow {
+        width: 44px;
+        height: 2px;
+        background: var(--border2);
+        position: relative;
+        flex-shrink: 0;
+        transition: background 0.3s;
+      }
+      .node-arrow::after {
+        content: "";
+        position: absolute;
+        right: -2px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 0 solid transparent;
+        border-left: 9px solid var(--border2);
+        border-top: 5px solid transparent;
+        border-bottom: 5px solid transparent;
+        transition: border-left-color 0.3s;
+      }
+      .node-arrow.lit {
+        background: linear-gradient(90deg, var(--accent), var(--cyan));
+      }
+      .node-arrow.lit::after {
+        border-left-color: var(--cyan);
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   OUTPUT PANEL
+═══════════════════════════════════════════════════════════════════════════ */
+      #outputPanel {
+        max-height: 0;
+        overflow: hidden;
+        border-top: 1px solid var(--border);
+        background: var(--panel);
+        transition: max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      #outputPanel.open {
+        max-height: 240px;
+      }
+
+      #outputInner {
+        padding: 14px 24px 16px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      .out-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .out-label {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--text-3);
+        font-weight: 700;
+      }
+      .out-badge {
+        font-size: 10px;
+        font-family: var(--mono);
+        padding: 2px 9px;
+        border-radius: 20px;
+      }
+      .out-ok {
+        background: rgba(16, 185, 129, 0.12);
+        color: var(--green);
+        border: 1px solid rgba(16, 185, 129, 0.25);
+      }
+      .out-err {
+        background: rgba(239, 68, 68, 0.12);
+        color: var(--red);
+        border: 1px solid rgba(239, 68, 68, 0.25);
+      }
+
+      #outputText {
+        flex: 1;
+        overflow-y: auto;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.75;
+        color: var(--text);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   PROMPT BAR
+═══════════════════════════════════════════════════════════════════════════ */
+      #promptBar {
+        grid-area: prompt;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 24px;
+        background: var(--panel);
+        border-top: 1px solid var(--border);
+        position: relative;
+        z-index: 20;
+      }
+
+      #promptInput {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1.5px solid var(--border2);
+        border-radius: var(--radius);
+        padding: 12px 18px;
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 13px;
+        outline: none;
+        transition:
+          border-color 0.18s,
+          box-shadow 0.18s;
+      }
+      #promptInput:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.13);
+      }
+      #promptInput::placeholder {
+        color: var(--text-3);
+      }
+
+      #buildBtn {
+        padding: 12px 26px;
+        background: linear-gradient(135deg, var(--cyan), var(--cyan-d));
+        border: none;
+        border-radius: var(--radius);
+        color: #fff;
+        font-family: var(--sans);
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        white-space: nowrap;
+        letter-spacing: 0.03em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition:
+          opacity 0.18s,
+          transform 0.1s,
+          box-shadow 0.18s;
+        box-shadow: 0 4px 18px rgba(6, 182, 212, 0.28);
+      }
+      #buildBtn:hover:not(:disabled) {
+        opacity: 0.88;
+        box-shadow: 0 4px 26px rgba(6, 182, 212, 0.4);
+      }
+      #buildBtn:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+      #buildBtn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   SPINNER
+═══════════════════════════════════════════════════════════════════════════ */
+      .spin {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.65s linear infinite;
+        flex-shrink: 0;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   TOAST NOTIFICATION
+═══════════════════════════════════════════════════════════════════════════ */
+      #toast {
+        position: fixed;
+        bottom: 80px;
+        left: 50%;
+        transform: translateX(-50%) translateY(14px);
+        background: var(--surface);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-family: var(--mono);
+        color: var(--red);
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          opacity 0.3s,
+          transform 0.3s;
+        z-index: 999;
+        white-space: nowrap;
+        max-width: 420px;
+        white-space: normal;
+        text-align: center;
+      }
+      #toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   LOADING OVERLAY (full-screen for build)
+═══════════════════════════════════════════════════════════════════════════ */
+      #buildOverlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(8, 8, 16, 0.75);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 20px;
+      }
+      #buildOverlay.show {
+        display: flex;
+      }
+      .overlay-spin {
+        width: 48px;
+        height: 48px;
+        border: 3px solid rgba(124, 58, 237, 0.3);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      .overlay-text {
+        font-size: 14px;
+        font-family: var(--mono);
+        color: var(--text-2);
+        letter-spacing: 0.05em;
+      }
+      .overlay-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: center;
+      }
+      .overlay-step {
+        font-size: 11px;
+        font-family: var(--mono);
+        color: var(--text-3);
+        transition: color 0.3s;
+      }
+      .overlay-step.done {
+        color: var(--green);
+      }
+      .overlay-step.active {
+        color: var(--cyan);
+      }
+
+      /* ═══════════════════════════════════════════════════════════════════════════
+   BLUEPRINT VIEWER MODAL
+═══════════════════════════════════════════════════════════════════════════ */
+      #bpModal {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: rgba(8, 8, 16, 0.8);
+        backdrop-filter: blur(6px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      #bpModal.show {
+        display: flex;
+      }
+      #bpBox {
+        background: var(--panel);
+        border: 1px solid var(--border2);
+        border-radius: 14px;
+        width: 100%;
+        max-width: 620px;
+        max-height: 80vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .bp-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      .bp-title {
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .bp-close {
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: var(--text-3);
+        font-size: 20px;
+        line-height: 1;
+        transition: color 0.15s;
+      }
+      .bp-close:hover {
+        color: var(--text);
+      }
+      #bpContent {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px 20px;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.75;
+        color: #a5f3fc;
+        white-space: pre;
+        tab-size: 2;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- ══ NAVBAR ══════════════════════════════════════════════════════════════ -->
+      <nav id="navbar">
+        <div class="logo">
+          <div class="logo-mark">⚡</div>
+          Flex<em>Flow</em>.AI
+        </div>
+        <div class="nav-right">
+          <span class="pill pill-purple">Runtime Engine</span>
+          <span class="pill pill-cyan">Node Pipeline</span>
+          <span id="toolCountPill" class="pill pill-green" style="display: none"
+            >0 tools</span
+          >
+        </div>
+      </nav>
+
+      <!-- ══ SIDEBAR ═════════════════════════════════════════════════════════════ -->
+      <aside id="sidebar">
+        <!-- Tool info -->
+        <div class="sidebar-section">
+          <div class="sidebar-label">Active Tool</div>
+          <div id="toolInfoBlock">
+            <div
+              id="toolTitle"
+              style="color: var(--text-3); font-weight: 600; font-size: 0.9rem"
+            >
+              No tool loaded
+            </div>
+            <div id="toolDesc" style="margin-top: 5px" class="empty-hint">
+              Build a tool using the prompt bar below.
+            </div>
+          </div>
+        </div>
+
+        <!-- Input fields -->
+        <div class="sidebar-section" id="fieldSection" style="display: none">
+          <div class="sidebar-label">Input Fields</div>
+          <div id="inputSection"></div>
+        </div>
+
+        <!-- Run button -->
+        <div id="runBtnWrap">
+          <button id="runBtn" disabled onclick="runTool()">
+            ▶&nbsp; Run Tool
+          </button>
+        </div>
+
+        <!-- History -->
+        <div id="historySection">
+          <div class="sidebar-label">Tool History</div>
+          <div id="historyChips">
+            <span class="empty-hint">No tools yet.</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ══ MAIN AREA ═══════════════════════════════════════════════════════════ -->
+      <main id="main">
+        <!-- Toolbar -->
+        <div id="canvasToolbar">
+          <span class="canvas-label">Pipeline Canvas</span>
+          <div style="display: flex; gap: 8px; align-items: center">
+            <span
+              id="pipelineReadyPill"
+              class="pill pill-purple"
+              style="display: none"
+              >pipeline ready</span
+            >
+            <button
+              id="viewBpBtn"
+              onclick="openBpModal()"
+              style="
+                display: none;
+                padding: 4px 12px;
+                background: rgba(255, 255, 255, 0.04);
+                border: 1px solid var(--border2);
+                border-radius: 6px;
+                color: var(--text-3);
+                font-size: 11px;
+                font-family: var(--mono);
+                cursor: pointer;
+                transition:
+                  color 0.15s,
+                  border-color 0.15s;
+              "
+              onmouseover="
+                this.style.color = 'var(--cyan)';
+                this.style.borderColor = 'var(--cyan)';
+              "
+              onmouseout="
+                this.style.color = 'var(--text-3)';
+                this.style.borderColor = 'var(--border2)';
+              "
+            >
+              { } Blueprint
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas -->
+        <div id="canvasArea">
+          <div id="emptyState">
+            <div class="empty-icon">⬡</div>
+            <div class="empty-title">Canvas is empty</div>
+            <p class="empty-sub">
+              Type a tool description below and click <code>⚡ Build</code>.
+              <br />Try: <code>"Create an email generator"</code>
+            </p>
+          </div>
+          <div id="pipelineFlow" style="display: none"></div>
+        </div>
+
+        <!-- Output panel -->
+        <div id="outputPanel">
+          <div id="outputInner">
+            <div class="out-header">
+              <span class="out-label">Output</span>
+              <span id="outBadge" class="out-badge"></span>
+            </div>
+            <div id="outputText"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ══ PROMPT BAR ══════════════════════════════════════════════════════════ -->
+      <div id="promptBar">
+        <input
+          id="promptInput"
+          type="text"
+          placeholder='Describe a tool — e.g. "Create an email generator for parents"'
+          onkeydown="if (event.key === 'Enter') buildTool();"
+        />
+        <button id="buildBtn" onclick="buildTool()">⚡&nbsp; Build</button>
+      </div>
+    </div>
+    <!-- /#app -->
+
+    <!-- ══ BUILD OVERLAY ═════════════════════════════════════════════════════════ -->
+    <div id="buildOverlay">
+      <div class="overlay-spin"></div>
+      <div class="overlay-steps">
+        <div class="overlay-step" id="ov1">① Enhancing prompt…</div>
+        <div class="overlay-step" id="ov2">② Generating blueprint…</div>
+        <div class="overlay-step" id="ov3">③ Validating pipeline…</div>
+        <div class="overlay-step" id="ov4">④ Storing tool…</div>
+      </div>
+    </div>
+
+    <!-- ══ BLUEPRINT MODAL ═══════════════════════════════════════════════════════ -->
+    <div id="bpModal" onclick="if (event.target === this) closeBpModal();">
+      <div id="bpBox">
+        <div class="bp-header">
+          <span class="bp-title">Tool Blueprint (JSON)</span>
+          <button class="bp-close" onclick="closeBpModal()">×</button>
+        </div>
+        <pre id="bpContent"></pre>
+      </div>
+    </div>
+
+    <!-- ══ TOAST ═════════════════════════════════════════════════════════════════ -->
+    <div id="toast"></div>
+
+    <!-- ══════════════════════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════════════════════ -->
+    <script>
+      "use strict";
+
+      // ── State ────────────────────────────────────────────────────────────────────
+      const state = {
+        currentTool: null, // active blueprint object
+        toolStore: {}, // name → blueprint
+        animTimer: null,
+      };
+
+      // ── Node metadata ─────────────────────────────────────────────────────────────
+      const NODE_META = {
+        input: { icon: "⬇", cls: "n-input" },
+        context: { icon: "📋", cls: "n-context" },
+        llm: { icon: "✦", cls: "n-llm" },
+        condition: { icon: "⚖", cls: "n-condition" },
+        output: { icon: "⬆", cls: "n-output" },
+      };
+
+      // ── Helpers ───────────────────────────────────────────────────────────────────
+      const $ = (id) => document.getElementById(id);
+      const el = (tag, cls, html) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (html) e.innerHTML = html;
+        return e;
+      };
+
+      let toastTimer = null;
+      function toast(msg) {
+        clearTimeout(toastTimer);
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        toastTimer = setTimeout(() => t.classList.remove("show"), 4000);
+      }
+
+      // ── Build Tool ────────────────────────────────────────────────────────────────
+      async function buildTool() {
+        const prompt = $("promptInput").value.trim();
+        if (!prompt) {
+          toast("Please enter a tool description first.");
+          return;
+        }
+
+        // UI: disable + show overlay
+        $("buildBtn").disabled = true;
+        $("buildBtn").innerHTML = '<span class="spin"></span>&nbsp; Building…';
+        $("buildOverlay").classList.add("show");
+        hideOutput();
+
+        const steps = ["ov1", "ov2", "ov3", "ov4"];
+        let stepIdx = 0;
+        const stepTimer = setInterval(() => {
+          if (stepIdx > 0)
+            $(`ov${stepIdx}`).classList.replace("active", "done");
+          if (stepIdx < steps.length) {
+            $(`ov${stepIdx + 1}`).classList.add("active");
+            stepIdx++;
+          }
+        }, 700);
+
+        try {
+          const res = await fetch("/build-tool", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Build failed");
+
+          clearInterval(stepTimer);
+          steps.forEach((s) => {
+            $(`${s}`).classList.remove("active", "done");
+          });
+
+          const bp = data.blueprint;
+          state.currentTool = bp;
+          state.toolStore[bp.tool_name] = bp;
+
+          renderPipeline(bp.pipeline);
+          renderToolInfo(bp);
+          addHistoryChip(bp.tool_name);
+          updateToolCount();
+
+          $("promptInput").value = "";
+        } catch (err) {
+          clearInterval(stepTimer);
+          steps.forEach((s) => {
+            $(`${s}`).classList.remove("active", "done");
+          });
+          toast("Error: " + err.message);
+        } finally {
+          $("buildOverlay").classList.remove("show");
+          $("buildBtn").disabled = false;
+          $("buildBtn").innerHTML = "⚡&nbsp; Build";
+        }
+      }
+
+      // ── Run Tool ──────────────────────────────────────────────────────────────────
+      async function runTool() {
+        if (!state.currentTool) return;
+
+        // Collect fields
+        const inputData = {};
+        Object.keys(state.currentTool.input_schema || {}).forEach((key) => {
+          const input = $("f-" + key);
+          inputData[key] = input ? input.value.trim() : "";
+        });
+
+        $("runBtn").disabled = true;
+        $("runBtn").innerHTML = '<span class="spin"></span>&nbsp; Running…';
+        hideOutput();
+
+        // Start node animation
+        animatePipeline(state.currentTool.pipeline);
+
+        try {
+          const res = await fetch("/run-tool", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tool_name: state.currentTool.tool_name,
+              input_data: inputData,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Run failed");
+
+          stopAnimation(state.currentTool.pipeline.length);
+          showOutput(
+            data.result.result || JSON.stringify(data.result, null, 2),
+            true,
+          );
+        } catch (err) {
+          stopAnimation(state.currentTool.pipeline.length);
+          showOutput(err.message, false);
+        } finally {
+          $("runBtn").disabled = false;
+          $("runBtn").innerHTML = "▶&nbsp; Run Tool";
+        }
+      }
+
+      // ── Render Pipeline ───────────────────────────────────────────────────────────
+      function renderPipeline(pipeline) {
+        const flow = $("pipelineFlow");
+        flow.innerHTML = "";
+
+        pipeline.forEach((name, i) => {
+          const meta = NODE_META[name] || { icon: "●", cls: "n-unknown" };
+          const label = name.charAt(0).toUpperCase() + name.slice(1);
+
+          const wrap = el("div", "node-wrap");
+          wrap.style.animationDelay = `${i * 80}ms`;
+          wrap.id = `nw-${i}`;
+
+          const node = el("div", `node ${meta.cls}`);
+          node.id = `nd-${i}`;
+          node.dataset.step = i + 1;
+          node.innerHTML = `<span class="node-icon">${meta.icon}</span><span class="node-name">${label}</span>`;
+          wrap.appendChild(node);
+
+          if (i < pipeline.length - 1) {
+            const arrow = el("div", "node-arrow");
+            arrow.id = `ar-${i}`;
+            wrap.appendChild(arrow);
+          }
+
+          flow.appendChild(wrap);
+        });
+
+        $("emptyState").style.display = "none";
+        flow.style.display = "flex";
+        $("pipelineReadyPill").style.display = "";
+        $("viewBpBtn").style.display = "";
+      }
+
+      // ── Render Tool Info + Input Fields ──────────────────────────────────────────
+      function renderToolInfo(bp) {
+        $("toolTitle").textContent = bp.tool_name
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+        $("toolTitle").style.color = "var(--text)";
+        $("toolDesc").textContent = bp.description || "Ready to execute.";
+        $("toolDesc").className = "";
+
+        const section = $("inputSection");
+        section.innerHTML = "";
+
+        const schema = bp.input_schema || {};
+        const keys = Object.keys(schema);
+
+        if (keys.length) {
+          keys.forEach((key) => {
+            const grp = el("div", "field-group");
+            grp.innerHTML = `
+        <label class="field-label" for="f-${key}">${key.replace(/_/g, " ")}</label>
+        <input class="field-input" id="f-${key}" type="text" placeholder="Enter ${key.replace(/_/g, " ")}…" />
+      `;
+            section.appendChild(grp);
+          });
+          $("fieldSection").style.display = "";
+        } else {
+          $("fieldSection").style.display = "none";
+        }
+
+        $("runBtn").disabled = false;
+      }
+
+      // ── Node Animation ────────────────────────────────────────────────────────────
+      function animatePipeline(pipeline) {
+        stopAnimation(pipeline.length);
+        let idx = 0;
+        state.animTimer = setInterval(() => {
+          if (idx > 0) {
+            const prev = $(`nd-${idx - 1}`);
+            if (prev) {
+              prev.classList.remove("is-active");
+              prev.classList.add("is-done");
+            }
+            const pa = $(`ar-${idx - 1}`);
+            if (pa) pa.classList.remove("lit");
+          }
+          if (idx < pipeline.length) {
+            const cur = $(`nd-${idx}`);
+            if (cur) cur.classList.add("is-active");
+            const ar = $(`ar-${idx}`);
+            if (ar) ar.classList.add("lit");
+            idx++;
+          } else {
+            clearInterval(state.animTimer);
+          }
+        }, 500);
+      }
+
+      function stopAnimation(len) {
+        if (state.animTimer) {
+          clearInterval(state.animTimer);
+          state.animTimer = null;
+        }
+        for (let i = 0; i < len; i++) {
+          const n = $(`nd-${i}`);
+          if (n) n.classList.remove("is-active", "is-done");
+          const a = $(`ar-${i}`);
+          if (a) a.classList.remove("lit");
+        }
+      }
+
+      // ── Output ────────────────────────────────────────────────────────────────────
+      function showOutput(text, ok) {
+        $("outputText").textContent = text;
+        const badge = $("outBadge");
+        badge.textContent = ok ? "✓ success" : "✗ error";
+        badge.className = "out-badge " + (ok ? "out-ok" : "out-err");
+        $("outputPanel").classList.add("open");
+      }
+
+      function hideOutput() {
+        $("outputPanel").classList.remove("open");
+      }
+
+      // ── History ───────────────────────────────────────────────────────────────────
+      function addHistoryChip(name) {
+        const hist = $("historyChips");
+        // Remove "no tools yet" hint
+        hist.querySelectorAll(".empty-hint").forEach((e) => e.remove());
+
+        // Deactivate all, skip duplicate
+        hist.querySelectorAll(".hist-chip").forEach((c) => {
+          c.classList.remove("active");
+          if (c.dataset.name === name) {
+            c.classList.add("active");
+            return;
+          }
+        });
+        if (document.querySelector(`.hist-chip[data-name="${name}"]`)) return;
+
+        const chip = el("span", "hist-chip active");
+        chip.dataset.name = name;
+        chip.textContent = name.replace(/_/g, " ");
+        chip.onclick = () => loadTool(name);
+        hist.appendChild(chip);
+      }
+
+      function loadTool(name) {
+        const bp = state.toolStore[name];
+        if (!bp) return;
+        state.currentTool = bp;
+        renderPipeline(bp.pipeline);
+        renderToolInfo(bp);
+        hideOutput();
+        document.querySelectorAll(".hist-chip").forEach((c) => {
+          c.classList.toggle("active", c.dataset.name === name);
+        });
+      }
+
+      function updateToolCount() {
+        const pill = $("toolCountPill");
+        const n = Object.keys(state.toolStore).length;
+        pill.textContent = n + " tool" + (n !== 1 ? "s" : "");
+        pill.style.display = "";
+      }
+
+      // ── Blueprint Modal ───────────────────────────────────────────────────────────
+      function openBpModal() {
+        if (!state.currentTool) return;
+        $("bpContent").textContent = JSON.stringify(state.currentTool, null, 2);
+        $("bpModal").classList.add("show");
+      }
+      function closeBpModal() {
+        $("bpModal").classList.remove("show");
+      }
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeBpModal();
+      });
+    </script>
+  </body>
+</html>
